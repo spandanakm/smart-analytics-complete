@@ -129,6 +129,15 @@ pip install --upgrade pip
 ```bash
 python -m pip install -r requirements.txt
 ```
+If you already created `venv` and hit a missing-package error, rebuild it cleanly so `pip` does not keep a partial install:
+```powershell
+deactivate
+Remove-Item -Recurse -Force venv
+py -3.10 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
 This installs everything including PyTorch and BERT.
 **First run takes 3–5 minutes** — it downloads about 500MB of libraries.
 
@@ -221,7 +230,7 @@ Manager opens app
 |---|---|
 | `python -m venv venv` crashes | Recreate the environment with a supported version such as `py -3.10 -m venv venv` or `py -3.10 -m venv venv --without-pip` |
 | Activation permission error | Run `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser` |
-| `ModuleNotFoundError` | First confirm the app is running from the project venv: `python -c "import sys; print(sys.executable)"`. Then run `python -m pip install -r requirements.txt`. If the path points to Python 3.13 or 3.14 outside `venv`, activate the venv again or start the app with `python -m streamlit run app.py` (or `.\venv\Scripts\python.exe -m streamlit run app.py`). If the env itself was created with Python 3.13 or 3.14, delete `venv` and recreate it with Python 3.10, 3.11, or 3.12. |
+| `ModuleNotFoundError` | First confirm the app is running from the project venv: `python -c "import sys; print(sys.executable)"`. Then run `python -m pip install -r requirements.txt`. If the missing package is `exceptiongroup` on Python 3.10, the environment is incomplete: run `python -m pip install exceptiongroup` or recreate `venv` and reinstall from `requirements.txt`. If the path points to Python 3.13 or 3.14 outside `venv`, activate the venv again or start the app with `python -m streamlit run app.py` (or `.\venv\Scripts\python.exe -m streamlit run app.py`). If the env itself was created with Python 3.13 or 3.14, delete `venv` and recreate it with Python 3.10, 3.11, or 3.12. |
 | BERT loads slowly | Normal on first run — downloads ~250MB model, fast after that |
 | Voice input not working | Switch to Chrome or Edge — Firefox does not support Web Speech API |
 | `openpyxl` error on customers page | Run `pip install openpyxl` |
