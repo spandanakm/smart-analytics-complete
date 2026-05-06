@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: transparent;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 0;
+  }
+  #mic-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 22px;
+    border-radius: 8px;
+    border: 1.8px solid #1D9E75;
+    background: transparent;
+    color: #1D9E75;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.18s;
+    white-space: nowrap;
+  }
+  #mic-btn:hover:not(:disabled) { background: #1D9E75; color: #fff; }
+  #mic-btn:disabled { opacity: 0.4; cursor: not-allowed; border-color:#aaa; color:#aaa; }
+  #mic-btn.listening {
+    background: #E24B4A !important;
+    border-color: #E24B4A !important;
+    color: #fff !important;
+    animation: ripple 1.2s ease-in-out infinite;
+  }
+  @keyframes ripple {
+    0%,100% { box-shadow: 0 0 0 0   rgba(226,75,74,0.45); }
+    50%      { box-shadow: 0 0 0 8px rgba(226,75,74,0); }
+  }
+  #status        { font-size: 13px; color: #888; }
+  #status.active { color: #E24B4A; font-weight: 600; }
+  #status.done   { color: #1D9E75; font-weight: 600; }
+  #status.error  { color: #cc6600; }
+  #result-box {
+    display: none;
+    margin-top: 8px;
+    padding: 8px 12px;
+    background: #f0faf6;
+    border: 1px solid #1D9E75;
+    border-radius: 6px;
+    font-size: 13px;
+    color: #1a4a37;
+    width: 100%;
+  }
+</style>
+</head>
+<body>
+  <button id="mic-btn" onclick="toggleMic()">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none"
+         stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round">
+      <rect x="9" y="2" width="6" height="12" rx="3"/>
+      <path d="M5 10a7 7 0 0 0 14 0"/>
+      <line x1="12" y1="19" x2="12" y2="22"/>
+      <line x1="8"  y1="22" x2="16" y2="22"/>
+    </svg>
+    <span id="btn-label">🎙 Click to speak</span>
+  </button>
+  <span id="status">Speak your query — transcript will appear below</span>
+
+<script>
+(function(){
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('status').className = 'error';
+    document.getElementById('status').textContent = '⚠️ Voice needs Chrome or Edge browser.';
+    document.getElementById('mic-btn').disabled = true;
+    return;
+  }
+
+  var rec = new SR();
+  rec.lang = 'en-IN';
+  rec.continuous = false;
+  rec.interimResults = false;
+  rec.maxAlternatives = 1;
+  var listening = false;
+
+  window.toggleMic = function(){
+    if (listening){ rec.stop(); return; }
+    try { rec.start(); } catch(e){ setStatus('error','Mic error: '+e.message); }
+  };
+
+  rec.onstart = function(){
+    listening = true;
+    document.getElementById('mic-btn').classList.add('listening');
+    document.getElementById('btn-label').textContent = '⏹ Stop';
+    setStatus('active','🎤 Listening… speak now');
+  };
+
+  rec.onend = function(){
+    listening = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    document.getElementById('btn-label').textContent = '🎙 Click to speak';
+  };
+
+  rec.onerror = function(e){
+    listening = false;
+    document.getElementById('mic-btn').classList.remove('listening');
+    document.getElementById('btn-label').textContent = '🎙 Click to speak';
+    var msgs = {
+      'not-allowed'  :'🚫 Mic denied — allow it in browser settings.',
+      'no-speech'    :'🔇 No speech heard. Try again.',
+      'network'      :'🌐 Network error.',
+      'audio-capture':'🎤 No microphone found.',
+    };
+    setStatus('error', msgs[e.error]||'Error: '+e.error);
+  };
+
+  rec.onresult = function(e){
+    var text = e.results[0][0].transcript.trim();
+    var conf = Math.round(e.results[0][0].confidence * 100);
+    setStatus('done','✅ Heard: "'+text+'" ('+conf+'% confident)');
+    // Post to parent Streamlit window
+    window.parent.postMessage({ type:'streamlit:setComponentValue', value: text }, '*');
+  };
+
+  function setStatus(cls, msg){
+    var el = document.getElementById('status');
+    el.className = cls;
+    el.textContent = msg;
+  }
+})();
+</script>
+</body>
+</html>
